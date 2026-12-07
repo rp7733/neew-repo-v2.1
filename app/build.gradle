@@ -1,0 +1,4 @@
+plugins { id 'com.android.application' }
+android { namespace 'com.dyna.autoscroll'; compileSdk 35
+ defaultConfig { applicationId 'com.dyna.autoscroll'; minSdk 30; targetSdk 35; versionCode 3; versionName '2.1' }
+}
