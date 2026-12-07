@@ -1,18 +1,17 @@
-# Smart Auto Scroller 3.0 — Android 11+
+# Smart Auto Scroller 3.1 — Android 11+
 
-Manual line selection is completely removed. Start searches for a thin, partly filled horizontal bar whose boundary moves consistently across consecutive screenshots. Test Swipe dispatches an upward gesture to the current application window without any bar detection or calibration. A gesture completion callback confirms Android delivered it, not that the video actually changed.
+Automatic progress-bar tracking, no manual selection and no fixed video-duration timer. The detector accumulates movement across frames, including stationary frames between pixel advances. It searches for short and long horizontal bars, including single-pixel and thicker bars. Transparent tracks may be tracked with estimated width when the filled line is near the screen edge; this estimate can be wrong. The status shows candidate count and cumulative movement while searching.
 
-## Build with GitHub Actions
-Extract the ZIP and upload all contents to a clean repository root, including hidden `.github/workflows/build.yml`. The root must contain `settings.gradle`, `build.gradle`, `app/`, `tests/` and `.github/`. Open Actions > Build Android APK > Run workflow if it did not already start. Download `SmartAutoScroller-Android-v3.0-APK` from the successful run's Artifacts, unzip it and install the APK. Uninstall the older app first if debug signatures differ; enable accessibility again. The installed app and floating panel both show 3.0. Alternatively build in Android Studio with JDK 17, SDK 35, Gradle 8.9 and AGP 8.7.3 (no Gradle wrapper provided).
+## Build
+Extract ZIP contents directly into a clean GitHub repository root, including `.github/workflows/build.yml`. Actions > Build Android APK > Run workflow. After a successful run download the `SmartAutoScroller-Android-v3.1-APK` artifact, extract it and install the APK. If Android reports a signature conflict uninstall the previous version first. Android Studio alternative: JDK 17, SDK 35, Gradle 8.9, AGP 8.7.3 (no wrapper included).
 
 ## Use
-1. Enable the accessibility service in the app. Android 13+ may require allowing restricted settings in the app info menu for sideloaded builds; grant only if you trust the app.
-2. Open a Reel/Short/video in the target app. Tap **Test Swipe** on the floating panel to check an independent upward gesture. No selection screen exists in this version. If Android reports gesture delivery but the app does not advance, adjust swipe duration under Options.
-3. Tap **Start (Auto Detect)**. The detector searches for a horizontal line that advances over consecutive screenshots. The live percentage appears once a line is found. Keep the bar visible and move the floating panel away if it covers the bar. Drag the header to move controls.
-4. When the detected progress rises to at least 82% then returns to 22% or below on two samples, the app swipes up. It searches again for the next video's bar. No fixed video-duration timer triggers a swipe. Use Pause to stop future swipes; a gesture already dispatched may finish.
-5. A change of app/window or screen size stops tracking; open the intended app and tap Start again. Re-detect bar resets the automatic detector. Disable accessibility to remove the overlay.
+1. Enable accessibility and tap Open floating controls. Open your video app.
+2. Test Swipe checks gesture delivery without progress detection. A successful delivery does not guarantee the target app moved.
+3. Start (Auto Detect) searches until it observes cumulative movement of about two pixels across at least two increases. Slow or short bars may take longer. Keep the progress bar visible and move the panel by dragging its header if needed.
+4. Tracking swipes after a measured progress peak of at least 82% and two readings at or below 22%, with prior forward movement. Re-detect bar clears the current tracking. Pause stops further swipes.
+5. Tap × in the floating panel to stop tracking and hide controls. To bring it back, open Smart Auto Scroller and tap Open floating controls. An already dispatched gesture can finish; closing cancels future gestures. Accessibility remains enabled until you disable it in system settings.
+6. App/window or screen-size changes stop tracking. Open the intended app and tap Start again.
 
-## Limitations and tests
-Screen-only heuristic, not a trained AI detector. Requires a visible, capturable horizontal progress bar with distinguishable filled and empty portions; transparent or hidden bars, bars too short, very fast videos, changing colors and manual seeks may be missed or misidentified. Swipe uses the center of the active app's window. Full-screen videos work best in principle, but actual device compatibility is unverified. No internet permission; screenshots are processed in memory and not saved. 
-
-Pure Java tests passed locally: 10 existing loop/measurement tests, plus synthetic white/gray and red/gray moving bars, loop reset, hidden bar and static bar rejection. Android compilation and real-device gesture/UI behavior have not been tested here. GitHub Actions runs the tests before building.
+## Tests and limits
+Pure Java tests passed: 10 loop/measurement checks, moving white/gray and red/gray bars, static and hidden bars, and four new synthetic cases covering a 65-pixel short line, 216/230-pixel long lines, 1/8-pixel thickness, repeated unchanged frames and a transparent track on a uniform background. Android compilation, performance, real video detection and actual device gestures have not been verified here. Hidden or protected bars, extremely short or low-contrast bars, variable backgrounds and nonstandard progress indicators may fail. Screenshots are processed in memory; no internet permission or image saving.

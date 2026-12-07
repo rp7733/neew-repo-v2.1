@@ -27,12 +27,13 @@ jobs:
             "$sdk/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           fi
           mkdir -p /tmp/scroller-tests
-          javac -d /tmp/scroller-tests app/src/main/java/com/dyna/autoscroll/LoopDetector.java app/src/main/java/com/dyna/autoscroll/AutoBar.java tests/LoopDetectorTest.java tests/AutoBarTest.java
+          javac -d /tmp/scroller-tests app/src/main/java/com/dyna/autoscroll/LoopDetector.java app/src/main/java/com/dyna/autoscroll/AutoBar.java tests/LoopDetectorTest.java tests/AutoBarTest.java tests/SlowBarTest.java
           java -cp /tmp/scroller-tests com.dyna.autoscroll.LoopDetectorTest
           java -cp /tmp/scroller-tests com.dyna.autoscroll.AutoBarTest
+          java -cp /tmp/scroller-tests com.dyna.autoscroll.SlowBarTest
           gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartAutoScroller-Android-v3.0-APK
+          name: SmartAutoScroller-Android-v3.1-APK
           path: '**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error

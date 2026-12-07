@@ -18,7 +18,7 @@ public class ScrollService extends AccessibilityService {
     final AutoBar auto=new AutoBar();
     WindowManager wm; LinearLayout controls, details; Button toggle; TextView progress,status; ProgressBar bar; SeekBar duration;
     WindowManager.LayoutParams panel;
-    boolean running,busy,swiping,disposed; int generation,swipes;
+    boolean running,busy,swiping,disposed,panelClosed; int generation,swipes;
     int screenW,screenH; long resumeAt;
     String targetPackage=""; Rect targetBounds; int targetId=-1;
     static final class Target { String pkg; Rect bounds; int id; Target(String p,Rect b,int i){pkg=p;bounds=b;id=i;} }
@@ -27,12 +27,17 @@ public class ScrollService extends AccessibilityService {
     TextView text(String s){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(12);return t;}
     GradientDrawable rounded(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     Button button(LinearLayout parent,String s,Runnable cb){Button b=new Button(this);b.setText(s);b.setTextColor(Color.WHITE);b.setTextSize(12);b.setAllCaps(false);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(6),0,dp(6),0);b.setBackground(rounded(0xff334155,8));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(36));p.topMargin=dp(5);parent.addView(b,p);b.setOnClickListener(v->cb.run());return b;}
-    void setMainVisible(boolean visible){if(controls!=null&&!swiping)controls.setVisibility(visible?View.GONE:View.VISIBLE);}
+    void setMainVisible(boolean visible){if(controls!=null&&!swiping)controls.setVisibility(visible||panelClosed?View.GONE:View.VISIBLE);}
+    void closePanel(){panelClosed=true;stop("Closed");if(controls!=null)controls.setVisibility(View.GONE);}
+    void reopenPanel(){panelClosed=false;setMainVisible(MainActivity.visible);}
     void tintSeek(SeekBar s){s.setProgressTintList(ColorStateList.valueOf(0xff60a5fa));s.setThumbTintList(ColorStateList.valueOf(0xff60a5fa));}
     @Override public void onServiceConnected(){
         if(controls!=null)return; instance=this; disposed=false;wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         controls=new LinearLayout(this);controls.setOrientation(1);controls.setPadding(dp(12),dp(10),dp(12),dp(10));controls.setBackground(rounded(0xf4172536,16));controls.setElevation(dp(5));
-        TextView handle=text("Auto Scroller V3.0   ↕");handle.setTextSize(15);handle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);handle.setPadding(0,0,0,dp(10));controls.addView(handle);
+        TextView handle=text("Auto Scroller V3.1   ↕");handle.setTextSize(15);handle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);handle.setPadding(0,0,0,dp(10));
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);controls.addView(header);
+        header.addView(handle,new LinearLayout.LayoutParams(0,-2,1));
+        Button close=new Button(this);close.setText("×");close.setTextSize(24);close.setTextColor(Color.WHITE);close.setContentDescription("Close floating controls and stop tracking");close.setPadding(0,0,0,0);close.setMinWidth(0);close.setMinimumWidth(0);close.setMinHeight(0);close.setMinimumHeight(0);close.setBackground(rounded(0xff7f1d1d,8));header.addView(close,new LinearLayout.LayoutParams(dp(40),dp(40)));close.setOnClickListener(v->closePanel());
         progress=text("Live Progress: —\nSwipes: 0");progress.setTextSize(15);progress.setTypeface(Typeface.DEFAULT,Typeface.BOLD);controls.addView(progress);
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgressTintList(ColorStateList.valueOf(0xff4ade80));bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff475569));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(10));bp.topMargin=dp(5);bp.bottomMargin=dp(5);controls.addView(bar,bp);
         status=text("Open video, then Start (Auto Detect)");status.setTextColor(0xffcbd5e1);controls.addView(status);
@@ -63,7 +68,7 @@ public class ScrollService extends AccessibilityService {
     void showProgress(double p){int n=Double.isFinite(p)?(int)Math.round(p*100):-1;progress.setText("Live Progress: "+(n<0?"—":n+"%")+"\nSwipes: "+swipes);bar.setProgress(Math.max(0,n));}
     void stop(String s){running=false;generation++;detector.reset();auto.reset();h.removeCallbacks(tick);if(toggle!=null)toggle.setText("▶ Start (Auto Detect)");message(s);}
     boolean bindTarget(){Target t=active();if(t==null){message("Open video app first");return false;}targetPackage=t.pkg;targetBounds=new Rect(t.bounds);targetId=t.id;int[] s=screen();screenW=s[0];screenH=s[1];return true;}
-    void start(){if(swiping||MainActivity.visible)return;if(!bindTarget())return;running=true;generation++;auto.reset();detector.reset();showProgress(Double.NaN);toggle.setText("Ⅱ Pause");details.setVisibility(View.GONE);message("Searching progress bar…");h.removeCallbacks(tick);h.post(tick);}
+    void start(){if(swiping||panelClosed||MainActivity.visible)return;if(!bindTarget())return;running=true;generation++;auto.reset();detector.reset();showProgress(Double.NaN);toggle.setText("Ⅱ Pause");details.setVisibility(View.GONE);message("Searching progress bar…");h.removeCallbacks(tick);h.post(tick);}
     final Runnable tick=new Runnable(){public void run(){if(!running)return;if(!swiping&&SystemClock.elapsedRealtime()>=resumeAt){if(!sameTarget()){stop("Window changed. Tap Start again.");return;}if(!busy)capture();}h.postDelayed(this,440);}};
     void capture(){
         if(busy)return;busy=true;final int g=generation;
@@ -73,18 +78,18 @@ public class ScrollService extends AccessibilityService {
                 if(disposed||g!=generation||!running||swiping)return;if(!sameTarget()){stop("Window changed. Tap Start again.");return;}
                 hw=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());if(hw==null)throw new IllegalStateException("No screenshot");b=hw.copy(Bitmap.Config.ARGB_8888,false);if(b==null||b.getWidth()!=screenW||b.getHeight()!=screenH)throw new IllegalStateException("Screen size changed");
                 // Keep vertical resolution high enough for thin bars; horizontal scan is downsampled only.
-                int w=Math.min(320,screenW), hh=Math.min(2400,screenH);small=Bitmap.createScaledBitmap(b,w,hh,false);int[] pix=new int[w*hh];small.getPixels(pix,0,w,0,0,w,hh);
+                int w=Math.min(540,screenW), hh=screenH;small=Bitmap.createScaledBitmap(b,w,hh,false);int[] pix=new int[w*hh];small.getPixels(pix,0,w,0,0,w,hh);
                 Rect r=new Rect(targetBounds);if(!r.intersect(0,0,screenW,screenH)){stop("Video area unavailable");return;}
                 Rect o=panelRect();int l=Math.max(0,r.left*w/screenW),rr=Math.min(w,r.right*w/screenW),t=Math.max(0,r.top*hh/screenH),bb=Math.min(hh,r.bottom*hh/screenH);
                 double p=auto.update(pix,w,hh,l,t,rr,bb,o.left*w/screenW,o.top*hh/screenH,(o.right*w+screenW-1)/screenW,(o.bottom*hh+screenH-1)/screenH);
-                showProgress(p);if(!Double.isFinite(p)){detector.reset();message(auto.locked==null?"Searching for moving progress bar…":"Bar temporarily hidden");return;}
-                message("Auto tracking video…");if(detector.update(p))sendSwipe(false);
+                showProgress(p);if(!Double.isFinite(p)){detector.reset();message(auto.locked==null?"Searching • "+auto.candidateCount+" candidates • movement "+Math.round(auto.bestMovement)+" px":"Bar temporarily hidden");return;}
+                message(auto.locked.inferred?"Tracking • estimated bar width":"Auto tracking video…");if(detector.update(p))sendSwipe(false);
             }catch(RuntimeException ex){stop("Capture error: "+ex.getMessage());}finally{if(small!=null&&small!=b)small.recycle();if(b!=null)b.recycle();if(hw!=null)hw.recycle();buffer.close();}}
         });
     }
     Rect panelRect(){int[] pos=new int[2];controls.getLocationOnScreen(pos);return new Rect(pos[0],pos[1],pos[0]+controls.getWidth(),pos[1]+controls.getHeight());}
     void sendSwipe(boolean test){
-        if(swiping||MainActivity.visible||(!test&&!running))return;if(test&&!bindTarget())return;if(!sameTarget()){stop("Open video and try again");return;}
+        if(swiping||panelClosed||MainActivity.visible||(!test&&!running))return;if(test&&!bindTarget())return;if(!sameTarget()){stop("Open video and try again");return;}
         Rect r=new Rect(targetBounds);if(!r.intersect(0,0,screenW,screenH)){stop("Video area unavailable");return;}
         int top=r.top+(int)(r.height()*.24),bottom=r.top+(int)(r.height()*.78);int x=r.centerX();
         // Hide controls so the synthetic touch reaches the selected app, not our overlay.

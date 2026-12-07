@@ -2,9 +2,9 @@ package com.dyna.autoscroll;
 
 /** Pure Java, independent of Android. Invalid measurements are never treated as zero. */
 final class LoopDetector {
-    private double prev = -1, peak = 0;
+    private double prev = -1, peak = 0, riseAnchor = -1;
     private int rises, low;
-    void reset() { prev = -1; peak = 0; rises = low = 0; }
+    void reset() { prev = -1; peak = 0; riseAnchor = -1; rises = low = 0; }
     boolean update(double p) {
         if (!Double.isFinite(p) || p < 0 || p > 1) { reset(); return false; }
         if (peak >= .82 && rises >= 2 && p <= .22) {
@@ -13,7 +13,8 @@ final class LoopDetector {
         }
         low = 0;
         if (prev >= 0 && p < prev - .20) reset();
-        if (prev >= 0 && p > prev + .008 && p - prev <= .40) rises++;
+        if (riseAnchor < 0) riseAnchor=p;
+        if (p >= riseAnchor + .004) { rises++; riseAnchor=p; }
         peak = Math.max(peak, p); prev = p;
         return false;
     }
@@ -27,7 +28,7 @@ final class LoopDetector {
         return 0xff000000 | r[n/2]<<16 | g[n/2]<<8 | b[n/2];
     }
     static double measure(int[] row, int filled, int empty, int tolerance) {
-        if(row.length<20 || distance(filled,empty)<10) return Double.NaN;
+        if(row.length<12 || distance(filled,empty)<10) return Double.NaN;
         // Find the boundary that best explains a filled prefix and an empty suffix.
         int n=row.length; int[] f=new int[n],e=new int[n]; int suffix=0;
         for(int i=0;i<n;i++) {int df=distance(row[i],filled),de=distance(row[i],empty);
