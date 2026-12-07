@@ -1,1 +1,1 @@
-<resources><string name="service_description">Tracks a selected video progress line locally and swipes after a detected loop. Use the floating control to stop.</string></resources>
+<resources><string name="service_description">Automatically searches for a moving video progress bar on screen and swipes after a detected loop. Screenshots stay on the device. Use the floating control to stop.</string></resources>

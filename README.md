@@ -1,19 +1,18 @@
-# Smart Auto Scroller 2.1 — visual refresh
+# Smart Auto Scroller 3.0 — Android 11+
 
-The main screen and floating panel are both dark and marked 2.1. The ZIP contains the project at its root. Upload the extracted contents, including `.github`, to a clean repository root. The Actions artifact is `SmartAutoScroller-Android-v2.1-APK`. Application ID is unchanged; uninstall older debug APKs if signing keys differ, then re-enable Accessibility for 2.1.
+Manual line selection is completely removed. Start searches for a thin, partly filled horizontal bar whose boundary moves consistently across consecutive screenshots. Test Swipe dispatches an upward gesture to the current application window without any bar detection or calibration. A gesture completion callback confirms Android delivered it, not that the video actually changed.
 
-# Smart Auto Scroller v2 — Android 11+
-
-## Build on GitHub
-Extract the ZIP. In the existing repo replace the old project files with the new files, keeping the same project location (repository root, or SmartAutoScroller/). Put `.github/workflows/build.yml` at the REPOSITORY ROOT, even if the app is nested. Replace the old workflow, do not create a duplicate. Commit, open Actions > Build Android APK, and download the artifact after a successful run. Alternatively use Android Studio with JDK 17, SDK 35, Gradle 8.9 and AGP 8.7.3. No wrapper included. Package ID unchanged. GitHub runners may generate different debug signing keys; if Android refuses the update, uninstall v1 before installing v2 (settings are reset).
+## Build with GitHub Actions
+Extract the ZIP and upload all contents to a clean repository root, including hidden `.github/workflows/build.yml`. The root must contain `settings.gradle`, `build.gradle`, `app/`, `tests/` and `.github/`. Open Actions > Build Android APK > Run workflow if it did not already start. Download `SmartAutoScroller-Android-v3.0-APK` from the successful run's Artifacts, unzip it and install the APK. Uninstall the older app first if debug signatures differ; enable accessibility again. The installed app and floating panel both show 3.0. Alternatively build in Android Studio with JDK 17, SDK 35, Gradle 8.9 and AGP 8.7.3 (no Gradle wrapper provided).
 
 ## Use
-1. Install APK and enable the Smart Auto Scroller accessibility service. On some Android 13+ devices sideloaded apps require App info > menu > Allow restricted settings; only grant if you trust this app.
-2. Open a video app. Tap Set line on the floating control and drag along the entire horizontal progress line while it is 20–80% filled. The selection is nearly transparent; drag indicator and instructions are shown. Tap near the instructions to cancel, or wait for the selection timeout.
-3. Tap Test swipe. The overlay hides, an upward gesture is dispatched inside the selected app window, and completion or failure is shown. The OS reporting delivery does not guarantee the app advanced. If needed try changing swipe duration under Options.
-4. Tap Start, move the panel away from the progress line using its header. Live percentage is shown. After observed increasing progress reaching at least 82%, followed by two readings at 22% or below, the app swipes upward. The swipe count is the number of Android-confirmed completed gestures, including tests. Pause stops future tracking; a dispatched gesture may finish.
-5. Switching windows/apps or rotating requires selecting the line again. If the bar disappears or looks different the detector resets and may require recalibration. Color tolerance can be adjusted.
+1. Enable the accessibility service in the app. Android 13+ may require allowing restricted settings in the app info menu for sideloaded builds; grant only if you trust the app.
+2. Open a Reel/Short/video in the target app. Tap **Test Swipe** on the floating panel to check an independent upward gesture. No selection screen exists in this version. If Android reports gesture delivery but the app does not advance, adjust swipe duration under Options.
+3. Tap **Start (Auto Detect)**. The detector searches for a horizontal line that advances over consecutive screenshots. The live percentage appears once a line is found. Keep the bar visible and move the floating panel away if it covers the bar. Drag the header to move controls.
+4. When the detected progress rises to at least 82% then returns to 22% or below on two samples, the app swipes up. It searches again for the next video's bar. No fixed video-duration timer triggers a swipe. Use Pause to stop future swipes; a gesture already dispatched may finish.
+5. A change of app/window or screen size stops tracking; open the intended app and tap Start again. Re-detect bar resets the automatic detector. Disable accessibility to remove the overlay.
 
-Manual calibration only. Not all apps expose an accessible or capturable progress bar. Hidden/transparent/gradient bars, similar background colors, quick loops and manual seeks may cause misses or false positives. No automatic visual AI detection. Swipe uses the middle of the selected application window; layouts with a small player may not respond. No network permission; screen captures are processed locally in memory and not saved. Disable Accessibility to remove the overlay.
+## Limitations and tests
+Screen-only heuristic, not a trained AI detector. Requires a visible, capturable horizontal progress bar with distinguishable filled and empty portions; transparent or hidden bars, bars too short, very fast videos, changing colors and manual seeks may be missed or misidentified. Swipe uses the center of the active app's window. Full-screen videos work best in principle, but actual device compatibility is unverified. No internet permission; screenshots are processed in memory and not saved. 
 
-Test status: pure Java detector tests run locally; Android code and real device gestures have not been built/tested in this environment.
+Pure Java tests passed locally: 10 existing loop/measurement tests, plus synthetic white/gray and red/gray moving bars, loop reset, hidden bar and static bar rejection. Android compilation and real-device gesture/UI behavior have not been tested here. GitHub Actions runs the tests before building.
